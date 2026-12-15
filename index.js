@@ -81,6 +81,9 @@ app.use('/api/leaves', require('./routes/leaveRoutes'));
 app.use('/api/holidays', require('./routes/holidayRoutes'));
 app.use('/schedules', require('./routes/scheduleRoutes'));
 app.use("/api/payslips", require("./routes/payslipRoutes"));
+app.use('/api/eod', require('./routes/eodRoutes'));
+// Alias matching Seyal's integration path shape (mobile / docs may call this).
+app.use('/api/integrations/inout/eod', require('./routes/eodRoutes'));
 // Default Admin Setup
 const User = require('./models/User');
 const bcrypt = require('bcryptjs');
