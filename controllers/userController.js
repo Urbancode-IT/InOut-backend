@@ -448,17 +448,23 @@ const userController = {
         });
       }
 
-      // Employees: OCR check so random docs (PAN, DL, selfies, etc.) are rejected
+      // Employees: OCR check so random docs (PAN, DL, selfies, etc.) are rejected.
+      // Soft on infra/timeout so proxy cuts never surface as Axios "Network Error".
       if (!isAdmin) {
         const { verifyAadhaarDocument } = require('../utils/verifyAadhaarDocument');
         const verification = await verifyAadhaarDocument(file, {
           expectedAadhaarNumber: existing.aadharNumber,
+          timeoutMs: 12000,
+          softOnInfraError: true,
         });
         if (!verification.ok) {
           return res.status(400).json({
             message: verification.message,
             code: 'NOT_AADHAAR_DOCUMENT',
           });
+        }
+        if (verification.skipped) {
+          console.warn('Aadhaar OCR skipped for user', String(userId), verification.message);
         }
       }
 
@@ -479,62 +485,15 @@ const userController = {
         return `${PUBLIC_API}/uploads/aadhar_cards/${fileName}`;
       };
 
-      const withTimeout = (promise, ms, label) =>
-        Promise.race([
-          promise,
-          new Promise((_, reject) =>
-            setTimeout(() => reject(new Error(label || 'upload timed out')), ms)
-          ),
-        ]);
-
       let fileUrl = '';
       if (file.buffer) {
-        // Local-first: Cloudinary PDF→image conversion often hangs past proxy timeouts
-        // and never reaches the old fallback, which showed as a generic client failure.
+        // Local-first: respond from disk URL. Cloudinary is best-effort in background
+        // so slow CDN uploads cannot trip nginx/proxy timeouts ("Network Error").
         try {
           fileUrl = saveLocalAadhar(file.buffer, file.originalname);
           console.log('Saved Aadhaar card locally:', fileUrl);
         } catch (localErr) {
           console.error('Local Aadhaar save failed:', localErr?.message || localErr);
-        }
-
-        try {
-          const cloudinary = require('../config/cloudinary');
-          const streamUpload = (buffer, options) => new Promise((resolve, reject) => {
-            const stream = cloudinary.uploader.upload_stream(options, (error, result) => {
-              if (result) resolve(result);
-              else reject(error || new Error('Cloudinary upload returned no result'));
-            });
-            const { Readable } = require('stream');
-            const readable = new Readable();
-            readable._read = () => {};
-            readable.push(buffer);
-            readable.push(null);
-            readable.pipe(stream);
-          });
-
-          const isPdf =
-            file.mimetype === 'application/pdf' ||
-            (file.originalname || '').toLowerCase().endsWith('.pdf');
-          const baseName = (file.originalname || 'aadhar').replace(/[^a-zA-Z0-9_-]/g, '_');
-          // PDFs as raw avoid slow page-rasterize hangs; images stay as image.
-          const opts = {
-            folder: `aadhar_cards/${userId}`,
-            resource_type: isPdf ? 'raw' : 'image',
-            public_id: `${baseName}_${Date.now()}`,
-          };
-          const result = await withTimeout(
-            streamUpload(file.buffer, opts),
-            10000,
-            'Cloudinary Aadhaar upload timed out'
-          );
-          const cloudUrl = result.secure_url || result.url;
-          if (cloudUrl) {
-            fileUrl = cloudUrl;
-            console.log('Aadhaar card also uploaded to Cloudinary:', fileUrl);
-          }
-        } catch (cloudErr) {
-          console.error('Cloudinary Aadhaar upload skipped:', cloudErr?.message || cloudErr);
         }
       } else {
         fileUrl = file.path || file.location || file.url;
@@ -563,6 +522,60 @@ const userController = {
         aadharCard: updated.aadharCard,
         user: maskSensitiveUserFields(withProfileCompletion(updated), req.user),
       });
+
+      // Background Cloudinary mirror — never block the HTTP response
+      if (file.buffer) {
+        const bufferCopy = Buffer.from(file.buffer);
+        const originalName = file.originalname || 'aadhar_card';
+        const mime = file.mimetype || '';
+        setImmediate(async () => {
+          try {
+            const cloudinary = require('../config/cloudinary');
+            const { Readable } = require('stream');
+            const withTimeout = (promise, ms, label) =>
+              Promise.race([
+                promise,
+                new Promise((_, reject) =>
+                  setTimeout(() => reject(new Error(label || 'upload timed out')), ms)
+                ),
+              ]);
+            const streamUpload = (buffer, options) => new Promise((resolve, reject) => {
+              const stream = cloudinary.uploader.upload_stream(options, (error, result) => {
+                if (result) resolve(result);
+                else reject(error || new Error('Cloudinary upload returned no result'));
+              });
+              const readable = new Readable();
+              readable._read = () => {};
+              readable.push(buffer);
+              readable.push(null);
+              readable.pipe(stream);
+            });
+
+            const isPdf =
+              mime === 'application/pdf' ||
+              String(originalName).toLowerCase().endsWith('.pdf');
+            const baseName = String(originalName).replace(/[^a-zA-Z0-9_-]/g, '_');
+            const result = await withTimeout(
+              streamUpload(bufferCopy, {
+                folder: `aadhar_cards/${userId}`,
+                resource_type: isPdf ? 'raw' : 'image',
+                public_id: `${baseName}_${Date.now()}`,
+              }),
+              15000,
+              'Cloudinary Aadhaar upload timed out'
+            );
+            const cloudUrl = result.secure_url || result.url;
+            if (!cloudUrl) return;
+            await User.findByIdAndUpdate(userId, {
+              'aadharCard.url': cloudUrl,
+              'aadharCard.filename': originalName,
+            });
+            console.log('Aadhaar card mirrored to Cloudinary:', cloudUrl);
+          } catch (cloudErr) {
+            console.error('Cloudinary Aadhaar background upload skipped:', cloudErr?.message || cloudErr);
+          }
+        });
+      }
     } catch (error) {
       console.error('Error uploading Aadhar card:', error);
       res.status(500).json({ message: error.message || 'Failed to upload Aadhaar Card' });

@@ -1,6 +1,10 @@
 /**
  * Heuristic Aadhaar document check via OCR / PDF text.
  * Not a UIDAI eKYC proof — blocks obvious non-Aadhaar uploads.
+ *
+ * Important: OCR must never hang the upload request. Tesseract workers are
+ * always terminated on timeout so nginx/proxy cuts (Axios "Network Error")
+ * do not happen while recognition keeps running.
  */
 
 const AADHAAR_KEYWORD_PATTERNS = [
@@ -74,12 +78,41 @@ function analyzeAadhaarText(rawText, expectedAadhaarNumber) {
   };
 }
 
-async function extractTextFromImage(buffer) {
-  const Tesseract = require('tesseract.js');
-  const result = await Tesseract.recognize(buffer, 'eng', {
-    logger: () => {},
+function withTimeout(promise, ms, label) {
+  let timer;
+  const timeout = new Promise((_, reject) => {
+    timer = setTimeout(
+      () => reject(new Error(label || `Timed out after ${ms}ms`)),
+      ms
+    );
   });
-  return result?.data?.text || '';
+  return Promise.race([promise, timeout]).finally(() => clearTimeout(timer));
+}
+
+async function extractTextFromImage(buffer, timeoutMs) {
+  const { createWorker } = require('tesseract.js');
+  let worker;
+  try {
+    worker = await withTimeout(
+      createWorker('eng', 1, { logger: () => {} }),
+      Math.min(timeoutMs, 8000),
+      'Aadhaar OCR worker start timed out'
+    );
+    const result = await withTimeout(
+      worker.recognize(buffer),
+      timeoutMs,
+      'Aadhaar OCR timed out'
+    );
+    return result?.data?.text || '';
+  } finally {
+    if (worker) {
+      try {
+        await worker.terminate();
+      } catch (_) {
+        /* ignore */
+      }
+    }
+  }
 }
 
 async function extractTextFromPdf(buffer) {
@@ -97,8 +130,8 @@ async function extractTextFromPdf(buffer) {
 
 /**
  * @param {{ buffer: Buffer, mimetype?: string, originalname?: string }} file
- * @param {{ expectedAadhaarNumber?: string, timeoutMs?: number }} [options]
- * @returns {Promise<{ ok: boolean, message?: string, details?: object }>}
+ * @param {{ expectedAadhaarNumber?: string, timeoutMs?: number, softOnInfraError?: boolean }} [options]
+ * @returns {Promise<{ ok: boolean, message?: string, details?: object, skipped?: boolean }>}
  */
 async function verifyAadhaarDocument(file, options = {}) {
   const buffer = file?.buffer;
@@ -120,19 +153,18 @@ async function verifyAadhaarDocument(file, options = {}) {
     };
   }
 
-  const timeoutMs = options.timeoutMs || 45000;
-  const withTimeout = (promise) =>
-    Promise.race([
-      promise,
-      new Promise((_, reject) =>
-        setTimeout(() => reject(new Error('Aadhaar verification timed out')), timeoutMs)
-      ),
-    ]);
+  // Keep well under typical nginx/proxy 60s defaults (and Axios 60s).
+  const timeoutMs = Number(options.timeoutMs) > 0 ? Number(options.timeoutMs) : 12000;
+  const softOnInfraError = options.softOnInfraError !== false;
 
   let text = '';
   try {
     if (isPdf) {
-      text = await withTimeout(extractTextFromPdf(buffer));
+      text = await withTimeout(
+        extractTextFromPdf(buffer),
+        timeoutMs,
+        'Aadhaar PDF text extract timed out'
+      );
       // Scanned PDF often has little/no text — ask for a clear photo instead
       if (!String(text).trim() || String(text).trim().length < 20) {
         return {
@@ -142,10 +174,19 @@ async function verifyAadhaarDocument(file, options = {}) {
         };
       }
     } else {
-      text = await withTimeout(extractTextFromImage(buffer));
+      text = await extractTextFromImage(buffer, timeoutMs);
     }
   } catch (err) {
     console.error('Aadhaar OCR/verify failed:', err?.message || err);
+    // Infra/timeout failures used to leave the request hanging → Axios "Network Error".
+    // Soft-pass so the upload can complete; clear non-Aadhaar docs are still rejected below when OCR works.
+    if (softOnInfraError) {
+      return {
+        ok: true,
+        skipped: true,
+        message: 'Aadhaar OCR skipped due to timeout/infra error',
+      };
+    }
     return {
       ok: false,
       message:
