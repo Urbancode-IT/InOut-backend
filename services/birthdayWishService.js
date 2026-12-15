@@ -67,8 +67,11 @@ const isBirthdayToday = (dateOfBirth, now = new Date()) => {
   return false;
 };
 
-const isSystemAdminUser = (user) =>
-  String(user?.name || '').trim() === 'Admin' || String(user?.role || '') === 'admin';
+/**
+ * Only the shared system login named "Admin" is skipped.
+ * Real people with role=admin (directors / founders / HR) still get birthday wishes.
+ */
+const isSystemAdminUser = (user) => String(user?.name || '').trim() === 'Admin';
 
 const sanitizeWebhookUrl = (value) =>
   String(value || '')
@@ -258,24 +261,32 @@ const buildBirthdayChatPayload = (text, { imageUrl, userName } = {}) => {
   };
 };
 
+const isRelievedUser = (user, now = new Date()) => {
+  if (!user?.dateOfRelieving) return false;
+  const relieved = new Date(user.dateOfRelieving);
+  return !Number.isNaN(relieved.getTime()) && relieved.getTime() <= now.getTime();
+};
+
 /**
- * Active users with a DOB. System admin account excluded.
+ * All active (UC + JZ) users with a DOB, including role=admin people.
+ * Only the shared "Admin" system login and relieved users are excluded.
  */
-const getActiveUsersWithDob = async () => {
+const getActiveUsersWithDob = async (now = new Date()) => {
   const users = await User.find({
     isActive: { $ne: false },
     name: { $ne: 'Admin' },
-    role: { $ne: 'admin' },
     dateOfBirth: { $exists: true, $nin: [null, ''] },
   })
     .select('_id name email position company employeeId role isActive dateOfBirth dateOfRelieving')
     .lean();
 
-  return users.filter((user) => user?.dateOfBirth && !isSystemAdminUser(user));
+  return users.filter(
+    (user) => user?.dateOfBirth && !isSystemAdminUser(user) && !isRelievedUser(user, now)
+  );
 };
 
 const getTodaysBirthdayUsers = async (now = new Date()) => {
-  const users = await getActiveUsersWithDob();
+  const users = await getActiveUsersWithDob(now);
   return users.filter((user) => isBirthdayToday(user.dateOfBirth, now));
 };
 
