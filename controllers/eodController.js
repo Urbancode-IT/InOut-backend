@@ -1,10 +1,24 @@
 const EodReport = require('../models/EodReport');
+const User = require('../models/User');
 const {
   pushEodToSeyal,
   fetchEodHistoryFromSeyal,
 } = require('../services/seyalEodService');
 
 const YMD = /^\d{4}-\d{2}-\d{2}$/;
+
+/**
+ * JWT historically had no email. Prefer token email; else load from User by id
+ * so existing mobile sessions can still submit / pull Seyal history.
+ */
+const resolveUserEmail = async (req) => {
+  const fromToken = String(req.user?.email || '').trim().toLowerCase();
+  if (fromToken) return fromToken;
+  const id = req.user?._id;
+  if (!id) return '';
+  const u = await User.findById(id).select('email').lean();
+  return String(u?.email || '').trim().toLowerCase();
+};
 
 /** Today as YYYY-MM-DD in Asia/Kolkata. */
 const istToday = () => {
@@ -71,7 +85,9 @@ const toClient = (doc) => ({
 const normalizeRemote = (r) => {
   const date = String(r.report_date || r.reportDate || r.date || '').slice(0, 10);
   if (!YMD.test(date)) return null;
-  const text = String(r.summary || r.text || '').trim() || stripHtml(r.summary_html || r.html);
+  const text =
+    String(r.summary || r.text || r.achievements || '').trim() ||
+    stripHtml(r.summary_html || r.html || r.achievements_html);
   return {
     date,
     text,
@@ -145,7 +161,7 @@ const mirrorRemoteToDb = async (userId, email, rec) => {
 
 const submitEod = async (req, res) => {
   try {
-    const email = String(req.user?.email || '').trim().toLowerCase();
+    const email = await resolveUserEmail(req);
     if (!email) {
       return res.status(400).json({ error: 'User email missing from token' });
     }
@@ -274,11 +290,26 @@ const getEodHistory = async (req, res) => {
       return res.status(400).json({ error: 'Date range cannot exceed 31 days' });
     }
 
-    const email = String(req.user?.email || '').trim().toLowerCase();
+    const email = await resolveUserEmail(req);
     let remote = [];
+    let seyalSync = { ok: false, skipped: true, reason: 'no_email' };
     if (email) {
       const remoteRes = await fetchEodHistoryFromSeyal(email, { from, to });
       remote = remoteRes.reports || [];
+      seyalSync = {
+        ok: !!remoteRes.ok,
+        skipped: !!remoteRes.skipped,
+        reason: remoteRes.reason || null,
+        status: remoteRes.status ?? null,
+        count: remote.length,
+      };
+      if (!remoteRes.ok && !remoteRes.skipped) {
+        console.warn('[EOD] Seyal history pull failed', {
+          email,
+          status: remoteRes.status,
+          reason: remoteRes.reason,
+        });
+      }
     }
 
     // Mirror Seyal → InOut DB so Seyal-filed EODs show up and stay on later opens.
@@ -313,7 +344,7 @@ const getEodHistory = async (req, res) => {
       .sort((a, b) => (a.date < b.date ? 1 : -1))
       .slice(0, limit);
 
-    res.json({ email, from, to, reports });
+    res.json({ email, from, to, reports, seyal: seyalSync });
   } catch (err) {
     console.error('EOD history error:', err);
     res.status(500).json({ error: 'Internal server error' });
@@ -327,7 +358,7 @@ const getEodByDate = async (req, res) => {
       return res.status(400).json({ error: 'Invalid date' });
     }
 
-    const email = String(req.user?.email || '').trim().toLowerCase();
+    const email = await resolveUserEmail(req);
     let remoteHit = null;
     if (email) {
       const remoteRes = await fetchEodHistoryFromSeyal(email, { from: date, to: date });

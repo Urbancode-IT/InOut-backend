@@ -143,7 +143,10 @@ const authController = {
         {
           userId: user._id,
           role: user.role,
-          name: user.name
+          name: user.name,
+          // Needed by EOD → Seyal (lookup member by email). Old tokens without
+          // email still work via DB fallback in eodController.
+          email: String(user.email || '').trim().toLowerCase(),
         },
         process.env.JWT_SECRET,
         { expiresIn: '30d' }
@@ -154,6 +157,7 @@ const authController = {
         userId: user._id,
         role: user.role,
         name: user.name,
+        email: user.email,
         inoutUnlockNotice: user.inoutUnlockNoticePending === true,
       });
     } catch (error) {

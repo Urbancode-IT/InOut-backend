@@ -122,6 +122,7 @@ const fetchEodHistoryFromSeyal = async (email, { from, to } = {}) => {
     });
 
     if (res.status < 200 || res.status >= 300) {
+      console.error(`[Seyal EOD] history failed ${res.status}:`, res.data);
       return { ok: false, status: res.status, data: res.data, reports: [] };
     }
 
