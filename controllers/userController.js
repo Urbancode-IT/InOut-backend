@@ -260,6 +260,7 @@ const userController = {
   updateUser: async (req, res) => {
   try {
     console.log("Entering update user");
+    const userId = req.params.id;
     const {
       name,
       email,
@@ -294,9 +295,40 @@ const userController = {
       schedule,
     } = req.body;
 
+    const parseOptionalDate = (value, fieldLabel) => {
+      if (value === undefined) return { skip: true };
+      if (value === null || value === '') return { value: null };
+      const parsed = new Date(value);
+      if (Number.isNaN(parsed.getTime())) {
+        const err = new Error(`Invalid ${fieldLabel}. Use a valid date.`);
+        err.status = 400;
+        throw err;
+      }
+      return { value: parsed };
+    };
+
     const updateData = {};
+    const unsetData = {};
     if (name !== undefined) updateData.name = name;
-    if (email !== undefined) updateData.email = email;
+
+    if (email !== undefined) {
+      const emailNorm = String(email || '').trim().toLowerCase();
+      if (!emailNorm || !emailNorm.includes('@')) {
+        return res.status(400).json({ error: 'Valid email is required.' });
+      }
+      const emailTaken = await User.findOne({
+        email: emailNorm,
+        _id: { $ne: userId },
+      }).select('_id');
+      if (emailTaken) {
+        return res.status(400).json({
+          error: 'This email ID already exists. Please use a different email.',
+          code: 'EMAIL_EXISTS',
+        });
+      }
+      updateData.email = emailNorm;
+    }
+
     if (phone !== undefined) updateData.phone = phone;
     if (position !== undefined) updateData.position = position;
     if (company !== undefined) updateData.company = company;
@@ -309,19 +341,38 @@ const userController = {
     if (Array.isArray(skills)) updateData.skills = skills;
     if (Array.isArray(rolesAndResponsibility)) updateData.rolesAndResponsibility = rolesAndResponsibility;
     applyBankDetailsToUpdate(updateData, bankDetails);
-    if (dateOfJoining !== undefined && dateOfJoining !== null && dateOfJoining !== '') {
-      updateData.dateOfJoining = new Date(dateOfJoining);
-    }
-    if (dateOfBirth !== undefined) {
-      updateData.dateOfBirth = (dateOfBirth && dateOfBirth !== '') ? new Date(dateOfBirth) : null;
-    }
-    if (dateOfRelieving !== undefined) {
-      updateData.dateOfRelieving = dateOfRelieving ? new Date(dateOfRelieving) : null;
-    }
+
+    const joining = parseOptionalDate(dateOfJoining, 'date of joining');
+    if (!joining.skip && joining.value) updateData.dateOfJoining = joining.value;
+
+    const dob = parseOptionalDate(dateOfBirth, 'date of birth');
+    if (!dob.skip) updateData.dateOfBirth = dob.value;
+
+    const relieving = parseOptionalDate(dateOfRelieving, 'date of relieving');
+    if (!relieving.skip) updateData.dateOfRelieving = relieving.value;
+
     if (password) updateData.password = await bcrypt.hash(password, 10);
 
     if (isActive !== undefined) updateData.isActive = isActive;
-    if (employeeId !== undefined) updateData.employeeId = employeeId;
+    if (employeeId !== undefined) {
+      const empId = String(employeeId || '').trim();
+      if (empId) {
+        const empTaken = await User.findOne({
+          employeeId: empId,
+          _id: { $ne: userId },
+        }).select('_id');
+        if (empTaken) {
+          return res.status(400).json({
+            error: 'This Employee ID already exists. Please use a different ID.',
+            code: 'EMPLOYEE_ID_EXISTS',
+          });
+        }
+        updateData.employeeId = empId;
+      } else {
+        // '' collides on sparse unique index — clear instead of storing empty string
+        unsetData.employeeId = 1;
+      }
+    }
     if (adminComments !== undefined) updateData.adminComments = adminComments;
     if (skipAttendanceReminders !== undefined) {
       updateData.skipAttendanceReminders = Boolean(skipAttendanceReminders);
@@ -338,10 +389,13 @@ const userController = {
         String(employmentType).trim() === 'Part-Time' ? 'Part-Time' : 'Full-Time';
     }
 
+    const mongoUpdate = { $set: updateData };
+    if (Object.keys(unsetData).length) mongoUpdate.$unset = unsetData;
+
     const updatedUser = await User.findByIdAndUpdate(
-      req.params.id,
-      { $set: updateData },
-      { new: true }
+      userId,
+      mongoUpdate,
+      { new: true, runValidators: true }
     ).select('-password');
 
     if (!updatedUser) return res.status(404).json({ error: 'User not found' });
@@ -372,6 +426,42 @@ const userController = {
     res.json({ message: 'User updated successfully', user: updatedUser });
   } catch (err) {
     console.error('Error updating user:', err);
+    if (err?.status === 400) {
+      return res.status(400).json({ error: err.message });
+    }
+    if (err?.name === 'ValidationError') {
+      const first = Object.values(err.errors || {})[0];
+      return res.status(400).json({
+        error: first?.message || 'Invalid user data.',
+        code: 'VALIDATION_ERROR',
+      });
+    }
+    if (err?.name === 'CastError') {
+      return res.status(400).json({
+        error: `Invalid value for ${err.path || 'field'}.`,
+        code: 'CAST_ERROR',
+      });
+    }
+    // Mongo duplicate key (email / employeeId unique indexes)
+    if (err?.code === 11000) {
+      const key = Object.keys(err.keyPattern || err.keyValue || {})[0] || '';
+      if (key === 'email') {
+        return res.status(400).json({
+          error: 'This email ID already exists. Please use a different email.',
+          code: 'EMAIL_EXISTS',
+        });
+      }
+      if (key === 'employeeId') {
+        return res.status(400).json({
+          error: 'This Employee ID already exists. Please use a different ID.',
+          code: 'EMPLOYEE_ID_EXISTS',
+        });
+      }
+      return res.status(400).json({
+        error: 'A record with this value already exists.',
+        code: 'DUPLICATE_KEY',
+      });
+    }
     res.status(500).json({ error: 'Internal server error' });
   }
 },

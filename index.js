@@ -68,7 +68,7 @@ try {
 
 // Ping Route
 app.get('/ping', (req, res) => res.send('pong'));
-app.get('/version', (req, res) => res.json({ build: 'backend-deploy-v28-aadhaar-upload-network-fix' }));
+app.get('/version', (req, res) => res.json({ build: 'backend-deploy-v29-admin-email-update-fix' }));
 
 // Route Mounts 
 app.use('/attendance', require('./routes/attendanceRoutes'));
