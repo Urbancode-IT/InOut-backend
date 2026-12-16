@@ -28,7 +28,7 @@ const labelCell = (label, value, extra = '', attrs = '') =>
   );
 
 /**
- * Payslip email — same layout as frontend PayslipTemplate + PDF download note.
+ * Automated payslip email — professional intro + payslip HTML summary + PDF attachment note.
  */
 const buildPayslipOnlyHtml = ({ name, monthLabel, payslip }) => {
   const vm = viewModelFromPayslip(payslip);
@@ -36,6 +36,8 @@ const buildPayslipOnlyHtml = ({ name, monthLabel, payslip }) => {
     return `<p>Payslip unavailable.</p>`;
   }
 
+  const employeeName = name || vm.name || 'Employee';
+  const month = vm.monthLabel || monthLabel || 'the applicable month';
   const earnings = vm.earnings || [];
   const deductions = vm.deductions || [];
   const rowCount = Math.max(earnings.length, deductions.length, 1);
@@ -53,7 +55,7 @@ const buildPayslipOnlyHtml = ({ name, monthLabel, payslip }) => {
     })
     .join('');
 
-  const title = `Payslip — ${vm.monthLabel || monthLabel}`;
+  const title = `Payslip – ${month}`;
 
   return `
 <!DOCTYPE html>
@@ -67,9 +69,24 @@ const buildPayslipOnlyHtml = ({ name, monthLabel, payslip }) => {
   <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f3f4f6;padding:20px 10px;">
     <tr>
       <td align="center">
-        <div style="max-width:780px;margin:0 auto 14px auto;padding:12px 16px;background:#ecfdf5;border:1px solid #a7f3d0;border-radius:8px;text-align:left;font-family:Arial,Helvetica,sans-serif;">
-          <div style="font-size:14px;font-weight:700;color:#065f46;">Download Payslip (PDF)</div>
-          <div style="font-size:13px;color:#047857;margin-top:4px;">Your payslip PDF is attached to this email. Open the attachment to view or download and save it.</div>
+        <div style="max-width:780px;margin:0 auto 16px auto;padding:20px 22px;background:#ffffff;border:1px solid #e5e7eb;border-radius:10px;text-align:left;font-family:Arial,Helvetica,sans-serif;color:#1f2937;line-height:1.65;">
+          <p style="margin:0 0 14px;font-size:15px;">Dear <strong>${escapeHtml(employeeName)}</strong>,</p>
+          <p style="margin:0 0 14px;font-size:15px;">Please find attached your payslip for <strong>${escapeHtml(month)}</strong>.</p>
+          <p style="margin:0 0 14px;font-size:15px;">The payslip includes your employee and company details, earnings, deductions, and net pay for the applicable pay period.</p>
+          <p style="margin:0 0 10px;font-size:15px;">For your convenience, you can also access your payslip through the InOut Employee Portal:</p>
+          <p style="margin:0 0 18px;font-size:15px;">
+            <a href="${FRONTEND_BASE}" style="color:#0b2d67;font-weight:700;text-decoration:underline;">${FRONTEND_BASE}</a>
+          </p>
+          <p style="margin:0 0 18px;">
+            <span style="display:inline-block;background:#149c63;color:#ffffff;text-decoration:none;padding:11px 18px;border-radius:6px;font-weight:700;font-size:14px;">
+              Download Payslip (PDF)
+            </span>
+          </p>
+          <p style="margin:0 0 18px;font-size:13px;color:#047857;">Your payslip PDF is attached to this email. Open the attachment to view or download and save it.</p>
+          <p style="margin:0 0 18px;font-size:15px;">If you have any questions or require clarification, please contact the HR / Payroll Team.</p>
+          <p style="margin:0 0 14px;font-size:15px;">Best regards,<br/><strong>HR / Payroll Team</strong><br/>Urbancode</p>
+          <p style="margin:0 0 4px;font-size:12px;color:#6b7280;">This is an automated email from the InOut Employee Management System.</p>
+          <p style="margin:0;font-size:12px;color:#6b7280;">Please do not reply to this email.</p>
         </div>
 
         <div style="width:100%;max-width:760px;background:#fff;font-family:Arial,Helvetica,sans-serif;padding:24px;box-sizing:border-box;color:#1a1a1a;border:1px solid #e5e7eb;">
@@ -94,7 +111,7 @@ const buildPayslipOnlyHtml = ({ name, monthLabel, payslip }) => {
             </tr>
             <tr>
               ${cell(
-                `<strong style="font-size:16px;">Payslip for the Month Of ${escapeHtml(vm.monthLabel || monthLabel)}</strong>`,
+                `<strong style="font-size:16px;">Payslip for the Month Of ${escapeHtml(month)}</strong>`,
                 'text-align:center;',
                 'colspan="3"'
               )}
@@ -183,10 +200,6 @@ const buildPayslipOnlyHtml = ({ name, monthLabel, payslip }) => {
             ${vm.phone ? `Ph no : ${escapeHtml(vm.phone)}` : ''}
           </div>
         </div>
-
-        <p style="font-family:Arial,Helvetica,sans-serif;font-size:12px;color:#9ca3af;margin-top:14px;">
-          Portal: <a href="${FRONTEND_BASE}" style="color:${GREEN};">${FRONTEND_BASE}</a>
-        </p>
       </td>
     </tr>
   </table>

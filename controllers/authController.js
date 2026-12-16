@@ -406,11 +406,21 @@ const authController = {
       const mobileNumber = pending.phone || 'N/A';
       const bloodGroupLabel = pending.bloodGroup || 'N/A';
       const companyRole =
-        [pending.position, pending.company].filter((part) => String(part || '').trim()).join(' - ') || 'N/A';
+        [pending.position, pending.company].filter((part) => String(part || '').trim()).join(' – ') || 'N/A';
       const experienceType = pending.isFresher ? 'Fresher' : 'Experienced';
-      const previousCompanyLabel = pending.previousCompany || 'N/A';
+      const previousCompanyRaw = String(pending.previousCompany || '').trim();
+      const previousCompanyLabel =
+        pending.isFresher || !previousCompanyRaw ? 'Not Applicable' : previousCompanyRaw;
       const workHistoryEntries = (pending.workExperience || []).length;
       const totalExperience = formatTotalExperience(pending.totalYearsOfExperience, pending.isFresher);
+
+      const submittedDocuments = [];
+      if (String(pending.profilePic || '').trim()) submittedDocuments.push('Profile Picture');
+      if (String(pending.resume?.url || '').trim()) submittedDocuments.push('Resume');
+      if (String(pending.aadharCard?.url || '').trim()) submittedDocuments.push('Aadhaar Card');
+      if (submittedDocuments.length === 0) {
+        submittedDocuments.push('Profile Picture', 'Resume', 'Aadhaar Card');
+      }
 
       const detailRows = [
         ['Employee Name', employeeName],
@@ -424,11 +434,14 @@ const authController = {
         ['Total Work Experience', totalExperience],
       ];
 
+      const documentsText = submittedDocuments.map((doc) => `- ${doc}`).join('\n');
+      const documentsHtml = submittedDocuments
+        .map((doc) => `<li>${escapeHtml(doc)}</li>`)
+        .join('');
+
       const text = `Dear HR Team,
 
-A new employee registration has been successfully submitted through the InOut Employee Registration Portal.
-
-The submitted registration is currently marked as Pending Review and requires your attention.
+A new employee registration has been submitted through the InOut Employee Registration Portal and is awaiting your review.
 
 Employee Registration Details
 
@@ -442,28 +455,29 @@ Employee Registration Details
 - Work History Entries: ${workHistoryEntries}
 - Total Work Experience: ${totalExperience}
 
-Submitted Documents:
-- Profile Picture
-- Resume
-- Aadhaar Card
+Submitted Documents
 
-Required Action
+${documentsText}
 
-Please review the submitted employee information and attached documents through the InOut Admin Panel:
+Action Required
+
+Please review the employee's registration details and submitted documents in the InOut Admin Panel.
 ${reviewLink}
 
-Once the registration details have been verified, proceed with the Offer Letter generation through the existing Letter Generator:
+After verifying the information and documents, proceed with Offer Letter generation through the Letter Generator.
 ${letterLink}
 
 Registration Status: Pending Review
 
-Please ensure that all submitted information is verified before proceeding with the next stage of the onboarding process.
+Please ensure that all submitted information is accurate and verified before proceeding to the next stage of the onboarding process.
 
-Best Regards,
+Best regards,
 HR Management System
 InOut – Urbancode
 
-This is an automated notification from the InOut Employee Management System. Please do not reply to this email.`;
+This is an automated notification from the InOut Employee Management System.
+
+Please do not reply to this email.`;
 
       const detailsHtml = detailRows
         .map(([label, value], index) => {
@@ -485,7 +499,7 @@ This is an automated notification from the InOut Employee Management System. Ple
           'wepenit2020@gmail.com',
           'jayaprathap.rajan27@gmail.com',
         ].filter((addr) => String(addr || '').trim()),
-        subject: `New Registration Received for InOut – ${employeeName}`,
+        subject: `New Employee Registration Received – ${employeeName}`,
         text,
         html: `
         <!DOCTYPE html>
@@ -493,7 +507,7 @@ This is an automated notification from the InOut Employee Management System. Ple
         <head>
           <meta charset="utf-8" />
           <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-          <title>New Registration Received for InOut</title>
+          <title>New Employee Registration Received</title>
         </head>
         <body style="margin:0;padding:0;background:#f4f6fb;">
           <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f4f6fb;padding:24px 12px;">
@@ -503,14 +517,13 @@ This is an automated notification from the InOut Employee Management System. Ple
                   <tr>
                     <td style="background:#1d4ed8;padding:22px 28px;">
                       <div style="font-size:12px;letter-spacing:0.08em;text-transform:uppercase;color:#dbeafe;font-weight:700;">InOut – Urbancode</div>
-                      <div style="font-size:22px;line-height:1.35;color:#ffffff;font-weight:700;margin-top:6px;">New Registration Received</div>
+                      <div style="font-size:22px;line-height:1.35;color:#ffffff;font-weight:700;margin-top:6px;">New Employee Registration Received</div>
                     </td>
                   </tr>
                   <tr>
                     <td style="padding:28px 28px 8px;">
                       <p style="margin:0 0 14px;font-size:15px;line-height:1.65;">Dear HR Team,</p>
-                      <p style="margin:0 0 14px;font-size:15px;line-height:1.65;">A new employee registration has been successfully submitted through the InOut Employee Registration Portal.</p>
-                      <p style="margin:0 0 22px;font-size:15px;line-height:1.65;">The submitted registration is currently marked as <strong>Pending Review</strong> and requires your attention.</p>
+                      <p style="margin:0 0 22px;font-size:15px;line-height:1.65;">A new employee registration has been submitted through the InOut Employee Registration Portal and is awaiting your review.</p>
 
                       <p style="margin:0 0 10px;font-size:16px;font-weight:700;color:#0b2d67;">Employee Registration Details</p>
                       <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border:1px solid #e5e7eb;border-radius:8px;border-collapse:separate;overflow:hidden;margin:0 0 22px;">
@@ -519,31 +532,30 @@ This is an automated notification from the InOut Employee Management System. Ple
 
                       <p style="margin:0 0 8px;font-size:16px;font-weight:700;color:#0b2d67;">Submitted Documents</p>
                       <ul style="margin:0 0 22px;padding-left:20px;font-size:15px;line-height:1.7;color:#111827;">
-                        <li>Profile Picture</li>
-                        <li>Resume</li>
-                        <li>Aadhaar Card</li>
+                        ${documentsHtml}
                       </ul>
 
                       <div style="background:#eef2ff;border-left:4px solid #1d4ed8;padding:16px 18px;border-radius:0 8px 8px 0;margin:0 0 22px;">
-                        <p style="margin:0 0 8px;font-size:15px;font-weight:700;color:#1d4ed8;">Required Action</p>
-                        <p style="margin:0 0 14px;font-size:14px;line-height:1.65;color:#374151;">Please review the submitted employee information and attached documents through the InOut Admin Panel.</p>
+                        <p style="margin:0 0 8px;font-size:15px;font-weight:700;color:#1d4ed8;">Action Required</p>
+                        <p style="margin:0 0 14px;font-size:14px;line-height:1.65;color:#374151;">Please review the employee's registration details and submitted documents in the InOut Admin Panel.</p>
                         <p style="margin:0 0 16px;">
-                          <a href="${reviewLink}" style="background:#1d4ed8;color:#ffffff;text-decoration:none;padding:11px 18px;border-radius:6px;display:inline-block;font-weight:700;font-size:14px;">Open Admin Pending Approvals</a>
+                          <a href="${reviewLink}" style="background:#1d4ed8;color:#ffffff;text-decoration:none;padding:11px 18px;border-radius:6px;display:inline-block;font-weight:700;font-size:14px;">Review Registration</a>
                         </p>
-                        <p style="margin:0 0 10px;font-size:14px;line-height:1.65;color:#374151;">Once the registration details have been verified, proceed with the Offer Letter generation through the existing Letter Generator.</p>
+                        <p style="margin:0 0 10px;font-size:14px;line-height:1.65;color:#374151;">After verifying the information and documents, proceed with Offer Letter generation through the Letter Generator.</p>
                         <p style="margin:0;">
-                          <a href="${letterLink}" style="color:#1d4ed8;font-weight:700;font-size:14px;">Open Letter Generator</a>
+                          <a href="${letterLink}" style="background:#0b2d67;color:#ffffff;text-decoration:none;padding:11px 18px;border-radius:6px;display:inline-block;font-weight:700;font-size:14px;">Open Letter Generator</a>
                         </p>
                       </div>
 
                       <p style="margin:0 0 14px;font-size:15px;line-height:1.65;"><strong>Registration Status:</strong> Pending Review</p>
-                      <p style="margin:0 0 22px;font-size:15px;line-height:1.65;">Please ensure that all submitted information is verified before proceeding with the next stage of the onboarding process.</p>
-                      <p style="margin:0 0 8px;font-size:15px;line-height:1.65;">Best Regards,<br/><strong>HR Management System</strong><br/><strong>InOut – Urbancode</strong></p>
+                      <p style="margin:0 0 22px;font-size:15px;line-height:1.65;">Please ensure that all submitted information is accurate and verified before proceeding to the next stage of the onboarding process.</p>
+                      <p style="margin:0 0 8px;font-size:15px;line-height:1.65;">Best regards,<br/><strong>HR Management System</strong><br/><strong>InOut – Urbancode</strong></p>
                     </td>
                   </tr>
                   <tr>
                     <td style="background:#f8fafc;padding:16px 28px;border-top:1px solid #e5e7eb;">
-                      <p style="margin:0;font-size:12px;line-height:1.6;color:#6b7280;font-style:italic;">This is an automated notification from the InOut Employee Management System. Please do not reply to this email.</p>
+                      <p style="margin:0 0 6px;font-size:12px;line-height:1.6;color:#6b7280;">This is an automated notification from the InOut Employee Management System.</p>
+                      <p style="margin:0;font-size:12px;line-height:1.6;color:#6b7280;">Please do not reply to this email.</p>
                     </td>
                   </tr>
                 </table>

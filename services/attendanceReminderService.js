@@ -419,7 +419,7 @@ const runCheckInReminder = async ({ now = new Date(), dryRun = false } = {}) => 
       reminderType: REMINDER_TYPES.CHECKIN_10AM,
       dateKey,
       subject: 'Reminder: Please Complete Your Check-In',
-      html: buildCheckInReminderHtml(user.name),
+      html: buildCheckInReminderHtml(user.name, dateKey),
       dryRun,
     });
     results.push(result);
@@ -473,7 +473,7 @@ const runCheckoutReminder = async (
       reminderType,
       dateKey,
       subject,
-      html: buildCheckoutReminderHtml(user.name, { finalReminder }),
+      html: buildCheckoutReminderHtml(user.name, { finalReminder, date: dateKey }),
       dryRun,
     });
     results.push(result);

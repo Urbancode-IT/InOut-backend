@@ -6,6 +6,27 @@ const URLS = {
   applyLeave: `${FRONTEND_BASE}/apply-leave`,
 };
 
+/** Format YYYY-MM-DD or Date for reminder body {date}. Defaults to today (IST). */
+const formatReminderDate = (dateInput) => {
+  if (typeof dateInput === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(dateInput)) {
+    const [y, m, d] = dateInput.split('-').map(Number);
+    const utc = new Date(Date.UTC(y, m - 1, d, 6, 30));
+    return new Intl.DateTimeFormat('en-IN', {
+      timeZone: 'Asia/Kolkata',
+      day: 'numeric',
+      month: 'long',
+      year: 'numeric',
+    }).format(utc);
+  }
+  const d = dateInput instanceof Date ? dateInput : new Date();
+  return new Intl.DateTimeFormat('en-IN', {
+    timeZone: 'Asia/Kolkata',
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric',
+  }).format(d);
+};
+
 const brandHeader = `
   <tr>
     <td style="background-color:#0b2d67;padding:20px 24px;border-radius:12px 12px 0 0;">
@@ -92,66 +113,98 @@ const secondaryButton = (label, href) => `
   </table>
 `;
 
-const buildCheckInReminderHtml = (employeeName) =>
-  wrapEmail(
+const buildCheckInReminderHtml = (employeeName, date) => {
+  const name = employeeName || 'Team Member';
+  const dateLabel = formatReminderDate(date);
+  const checkInUrl = URLS.checkIn;
+  const leaveUrl = URLS.applyLeave;
+
+  return wrapEmail(
     'Reminder: Please Complete Your Check-In',
     `
-      <h1 style="margin:0 0 16px 0;font-size:22px;line-height:1.3;color:#0b2d67;">
-        Reminder: Please Complete Your Check-In
-      </h1>
       <p style="margin:0 0 14px 0;font-size:15px;line-height:1.6;color:#374151;">
-        Dear ${employeeName || 'Team Member'},
+        Dear ${name},
       </p>
       <p style="margin:0 0 14px 0;font-size:15px;line-height:1.6;color:#374151;">
-        Our records indicate that you have not completed your Check-In for today.
+        This is a reminder that our records indicate you have not yet completed your check-in for today (${dateLabel}).
       </p>
       <p style="margin:0 0 18px 0;font-size:15px;line-height:1.6;color:#374151;">
-        Please complete your Check-In at your earliest convenience.
+        Please complete your check-in through the InOut Employee Portal at your earliest convenience.
       </p>
-      ${primaryButton('Check In Now', URLS.checkIn)}
+      ${primaryButton('Check In Now', checkInUrl)}
       <p style="margin:18px 0 14px 0;font-size:15px;line-height:1.6;color:#374151;">
-        If you are on leave or unable to attend work today, you can submit a leave request.
+        If you are unable to attend work today, please submit a leave request through the portal.
       </p>
-      ${secondaryButton('Apply Leave', URLS.applyLeave)}
-      <p style="margin:22px 0 0 0;font-size:15px;line-height:1.6;color:#374151;">
-        Regards,<br/>
+      ${secondaryButton('Apply for Leave', leaveUrl)}
+      <p style="margin:22px 0 14px 0;font-size:15px;line-height:1.6;color:#374151;">
+        Best regards,<br/>
         <strong>HR Team</strong><br/>
         Urbancode
+      </p>
+      <p style="margin:0;font-size:13px;line-height:1.5;color:#6b7280;">
+        This is an automated reminder from the InOut Employee Management System.
       </p>
     `
   );
+};
 
-const buildCheckoutReminderHtml = (employeeName, { finalReminder = false } = {}) => {
-  const title = finalReminder
-    ? 'Final Reminder: Pending Check-Out'
-    : 'Reminder: Please Complete Your Check-Out';
-  const intro = finalReminder
-    ? 'Our records indicate that your Check-Out has not yet been completed today.'
-    : 'Our records indicate that your Check-Out for today is still pending.';
-  const ask = finalReminder
-    ? 'Please complete your Check-Out as soon as possible.'
-    : 'Please complete your Check-Out before leaving for the day.';
+const buildCheckoutReminderHtml = (employeeName, { finalReminder = false, date } = {}) => {
+  const name = employeeName || 'Team Member';
+  const dateLabel = formatReminderDate(date);
+  const checkOutUrl = URLS.checkOut;
 
-  return wrapEmail(
-    title,
-    `
-      <h1 style="margin:0 0 16px 0;font-size:22px;line-height:1.3;color:#0b2d67;">
-        ${title}
-      </h1>
+  if (finalReminder) {
+    return wrapEmail(
+      'Final Reminder: Pending Check-Out',
+      `
       <p style="margin:0 0 14px 0;font-size:15px;line-height:1.6;color:#374151;">
-        Dear ${employeeName || 'Team Member'},
+        Dear ${name},
       </p>
       <p style="margin:0 0 14px 0;font-size:15px;line-height:1.6;color:#374151;">
-        ${intro}
+        This is a final reminder that your check-out for today (${dateLabel}) has not yet been recorded in the InOut system.
       </p>
       <p style="margin:0 0 18px 0;font-size:15px;line-height:1.6;color:#374151;">
-        ${ask}
+        Please complete your check-out as soon as possible using the link below:
       </p>
-      ${primaryButton('Complete Check-Out', URLS.checkOut)}
-      <p style="margin:22px 0 0 0;font-size:15px;line-height:1.6;color:#374151;">
-        Regards,<br/>
+      ${primaryButton('Complete Check-Out', checkOutUrl)}
+      <p style="margin:18px 0 14px 0;font-size:15px;line-height:1.6;color:#374151;">
+        If you have already completed your check-out, please disregard this message.
+      </p>
+      <p style="margin:22px 0 14px 0;font-size:15px;line-height:1.6;color:#374151;">
+        Best regards,<br/>
         <strong>HR Team</strong><br/>
         Urbancode
+      </p>
+      <p style="margin:0;font-size:13px;line-height:1.5;color:#6b7280;">
+        This is an automated reminder from the InOut Employee Management System.
+      </p>
+    `
+    );
+  }
+
+  return wrapEmail(
+    'Reminder: Please Complete Your Check-Out',
+    `
+      <p style="margin:0 0 14px 0;font-size:15px;line-height:1.6;color:#374151;">
+        Dear ${name},
+      </p>
+      <p style="margin:0 0 14px 0;font-size:15px;line-height:1.6;color:#374151;">
+        Our records indicate that your check-out for today (${dateLabel}) is still pending.
+      </p>
+      <p style="margin:0 0 18px 0;font-size:15px;line-height:1.6;color:#374151;">
+        Please complete your check-out through the InOut Employee Portal before the end of your workday.
+      </p>
+      ${primaryButton('Complete Check-Out', checkOutUrl)}
+      <p style="margin:18px 0 14px 0;font-size:15px;line-height:1.6;color:#374151;">
+        If you have already checked out, please disregard this reminder.
+      </p>
+      <p style="margin:22px 0 14px 0;font-size:15px;line-height:1.6;color:#374151;">
+        Best regards,<br/>
+        <strong>HR Team</strong><br/>
+        Urbancode
+      </p>
+      <p style="margin:0;font-size:13px;line-height:1.5;color:#6b7280;">
+        This is an automated reminder from the InOut Employee Management System.
       </p>
     `
   );

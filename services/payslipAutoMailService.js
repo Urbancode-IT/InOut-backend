@@ -245,7 +245,7 @@ const runAutoPayslipMails = async ({
       monthLabel,
       payslip: payslipForMail,
     });
-    const subject = `Payslip — ${monthLabel}`;
+    const subject = `Payslip – ${monthLabel}`;
 
     if (dryRun) {
       results.push({
@@ -431,7 +431,7 @@ const sendTestPayslipMail = async ({ toEmail, userEmail = null, now = new Date()
   const attachment = await buildPayslipAttachment(payslipForMail, monthMeta.monthLabel);
   const info = await sendMail({
     to,
-    subject: `[TEST] Payslip — ${monthMeta.monthLabel}`,
+    subject: `[TEST] Payslip – ${monthMeta.monthLabel}`,
     html,
     attachments: [attachment],
   });

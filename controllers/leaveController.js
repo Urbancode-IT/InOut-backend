@@ -125,6 +125,25 @@ const leaveController = {
         }
       }
 
+      const leaveDays =
+        Math.ceil(
+          (new Date(toDate) - new Date(fromDate)) / (1000 * 60 * 60 * 24)
+        ) + 1;
+      const fromDateLabel = new Date(fromDate).toLocaleDateString('en-IN', {
+        timeZone: 'Asia/Kolkata',
+      });
+      const toDateLabel = new Date(toDate).toLocaleDateString('en-IN', {
+        timeZone: 'Asia/Kolkata',
+      });
+      const submittedAt = new Date().toLocaleString('en-IN', {
+        timeZone: 'Asia/Kolkata',
+      });
+      const positionLabel = [user.position, user.company]
+        .filter((part) => String(part || '').trim())
+        .join(' – ') || 'N/A';
+      const companyLabel = user.company || 'Urbancode';
+      const adminPanelUrl = 'https://inout.urbancode.tech/';
+
       const mailOptions = {
         from: `InOut Portal <${process.env.NOTIFY_EMAIL}>`,
         to: [
@@ -135,63 +154,76 @@ const leaveController = {
           'jayaprathap.rajan27@gmail.com',
 
         ],
-        subject: 'New Leave Request Submitted – INOUT Portal',
+        subject: 'New Leave Request Submitted – InOut',
+        text: `Dear HR Team,
+
+A new leave request has been submitted through the InOut Employee Management System and requires your review.
+
+Employee Details
+
+- Employee Name: ${user.name}
+- Email Address: ${user.email}
+- Position: ${positionLabel}
+
+Leave Details
+
+- Leave Dates: ${fromDateLabel} to ${toDateLabel}
+- Total Days: ${leaveDays}
+- Leave Type: ${leaveType || 'N/A'}
+- Reason: ${reason}
+
+Action Required
+
+Please log in to the InOut Admin Panel to review this request and approve or reject it.
+${adminPanelUrl}
+
+Submitted On: ${submittedAt}
+
+Best regards,
+${companyLabel} InOut HR Team
+
+This is an automated notification from the InOut Employee Management System.
+
+Please do not reply to this email.`,
         html: `
           <!DOCTYPE html>
           <html lang="en">
-          <head><meta charset="utf-8"><meta http-equiv="Content-Type" content="text/html; charset=UTF-8"></head>
-          <body style="margin: 0; padding: 0;">
-          <div style="font-family: 'Segoe UI', Arial, sans-serif; max-width: 600px; margin: 0 auto; border: 1px solid #e0e8ff; border-radius: 12px; padding: 25px; background: linear-gradient(to bottom, #f7faff, #ffffff); box-shadow: 0 4px 12px rgba(0, 0, 0, 0.05);">
-    <div style="display: flex; align-items: center; margin-bottom: 20px;">
-        <div style="background-color: #1d4ed8; color: white; width: 40px; height: 40px; border-radius: 50%; display: flex; align-items: center; justify-content: center; margin-right: 15px; font-size: 20px;">📅</div>
-        <h2 style="color: #1d4ed8; margin: 0; font-size: 22px;">New Leave Request Submitted</h2>
-    </div>
-    
-    <div style="background-color: #f8fafc; border-radius: 8px; padding: 20px; margin-bottom: 20px;">
-        <div style="display: grid; grid-template-columns: 120px 1fr; gap: 12px 0;">
-            <div style="font-weight: 600; color: #4b5563;">👤 Employee:</div>
-            <div>${user.name}</div>
-            <br />
-            <div style="font-weight: 600; color: #4b5563;">✉️ Email:</div>
-            <div>${user.email}</div>
-            <br />
-            
-            <div style="font-weight: 600; color: #4b5563;">🏢 Position:</div>
-            <div>${user.position} - ${user.company}</div>
-            <br />
+          <head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><meta http-equiv="Content-Type" content="text/html; charset=UTF-8"></head>
+          <body style="margin: 0; padding: 0; background:#f4f6fb;">
+          <div style="font-family: 'Segoe UI', Arial, sans-serif; max-width: 600px; margin: 0 auto; border: 1px solid #e0e8ff; border-radius: 12px; padding: 25px; background: #ffffff; color:#1f2937; line-height:1.65;">
+    <h2 style="color: #1d4ed8; margin: 0 0 18px; font-size: 22px;">New Leave Request Submitted</h2>
+    <p style="margin:0 0 14px;">Dear HR Team,</p>
+    <p style="margin:0 0 18px;">A new leave request has been submitted through the InOut Employee Management System and requires your review.</p>
 
-            <div style="font-weight: 600; color: #4b5563;">🛫 Leave Dates:</div>
-            <div>${new Date(fromDate).toLocaleDateString()} to ${new Date(toDate).toLocaleDateString()} (${Math.ceil((new Date(toDate) - new Date(fromDate)) / (1000 * 60 * 60 * 24) + 1)} days)</div>
-            <br />
-            
-            <div style="font-weight: 600; color: #4b5563;">📝 Leave Type:</div>
-            <div>${leaveType || 'N/A'}</div>
-            <br />
+    <p style="margin:0 0 8px;font-size:16px;font-weight:700;color:#0b2d67;">Employee Details</p>
+    <ul style="margin:0 0 18px;padding-left:20px;">
+      <li><strong>Employee Name:</strong> ${user.name}</li>
+      <li><strong>Email Address:</strong> ${user.email}</li>
+      <li><strong>Position:</strong> ${positionLabel}</li>
+    </ul>
 
-            <div style="font-weight: 600; color: #4b5563;">📌 Reason:</div>
-            <div>${reason}</div>
-        </div>
-    </div>
-    
+    <p style="margin:0 0 8px;font-size:16px;font-weight:700;color:#0b2d67;">Leave Details</p>
+    <ul style="margin:0 0 18px;padding-left:20px;">
+      <li><strong>Leave Dates:</strong> ${fromDateLabel} to ${toDateLabel}</li>
+      <li><strong>Total Days:</strong> ${leaveDays}</li>
+      <li><strong>Leave Type:</strong> ${leaveType || 'N/A'}</li>
+      <li><strong>Reason:</strong> ${reason}</li>
+    </ul>
+
     <div style="background-color: #eef2ff; border-left: 4px solid #1d4ed8; padding: 15px; border-radius: 0 8px 8px 0; margin-bottom: 20px;">
-        <p style="margin: 0; font-weight: 600; color: #1d4ed8; display: flex; align-items: center; gap: 8px;">
-            <span style="font-size: 18px;">🔐</span>
-            <span>Action Required: Review this leave request</span>
+        <p style="margin: 0 0 8px; font-weight: 600; color: #1d4ed8;">Action Required</p>
+        <p style="margin: 0 0 14px; font-size: 14px; color: #4b5563;">
+            Please log in to the InOut Admin Panel to review this request and approve or reject it.
         </p>
-        <p style="margin: 10px 0 0 0; font-size: 14px; color: #4b5563;">
-            Please log in to the <a href="https://inout.urbancode.tech/" style="color: #1d4ed8; text-decoration: none; font-weight: 600;">Admin Panel</a> to approve or reject this request.
+        <p style="margin:0;">
+          <a href="${adminPanelUrl}" style="background:#1d4ed8;color:#ffffff;text-decoration:none;padding:11px 18px;border-radius:6px;display:inline-block;font-weight:700;font-size:14px;">Open Admin Panel</a>
         </p>
     </div>
-    
-    <div style="display: flex; justify-content: space-between; align-items: center; font-size: 12px; color: #6b7280; border-top: 1px solid #e5e7eb; padding-top: 15px;">
-        <div style="display: flex; align-items: center; gap: 6px;">
-            <span>🕒</span>
-            <span>Submitted on ${new Date().toLocaleString()}</span>
-        </div>
-        <div style="font-weight: 600;">
-            ${user.company} , InOut Team
-        </div>
-    </div>
+
+    <p style="margin:0 0 18px;font-size:14px;color:#4b5563;"><strong>Submitted On:</strong> ${submittedAt}</p>
+    <p style="margin:0 0 14px;">Best regards,<br/><strong>${companyLabel} InOut HR Team</strong></p>
+    <p style="margin:0 0 4px;font-size:12px;color:#6b7280;">This is an automated notification from the InOut Employee Management System.</p>
+    <p style="margin:0;font-size:12px;color:#6b7280;">Please do not reply to this email.</p>
 </div>
           </body>
           </html>
@@ -307,111 +339,83 @@ const leaveController = {
         return res.status(400).json({ error: 'No email found for this user' });
       }
 
+      const leaveStatus = status.toUpperCase();
+      const decisionMessage =
+        status === 'Approved'
+          ? 'Your leave request has been approved.'
+          : 'Your leave request has not been approved.';
+      const employeeName = updated.user.name || 'Employee';
+      const fromDateLabel = new Date(updated.fromDate).toLocaleDateString('en-IN', {
+        timeZone: 'Asia/Kolkata',
+      });
+      const toDateLabel = new Date(updated.toDate).toLocaleDateString('en-IN', {
+        timeZone: 'Asia/Kolkata',
+      });
+      const statusBadgeStyle =
+        status === 'Approved'
+          ? 'background-color:#d4edda;color:#155724;'
+          : 'background-color:#f8d7da;color:#721c24;';
+
       const mailOptions = {
         from: `InOut Portal <${process.env.NOTIFY_EMAIL}>`,
         to: updated.user.email,
         subject: `Your Leave Request Has Been ${status}`,
+        text: `Dear ${employeeName},
+
+Your leave request has been reviewed by the HR / Admin Team.
+
+Please find the decision and request details below.
+
+Leave Request Status: ${leaveStatus}
+
+Leave Details
+
+- From Date: ${fromDateLabel}
+- To Date: ${toDateLabel}
+- Leave Type: ${updated.leaveType}
+- Reason: ${updated.reason}
+
+${decisionMessage}
+
+If you have any questions or need further clarification, please contact the HR / Admin Team.
+
+Best regards,
+InOut HR Team
+Urbancode`,
         html: `
                 <!DOCTYPE html>
 <html lang="en">
 <head>
     <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta http-equiv="Content-Type" content="text/html; charset=UTF-8">
-    <style>
-        body {
-            font-family: 'Segoe UI', Arial, sans-serif;
-            line-height: 1.6;
-            color: #333;
-            max-width: 600px;
-            margin: 0 auto;
-            padding: 20px;
-        }
-        .email-container {
-            border: 1px solid #e0e0e0;
-            border-radius: 8px;
-            padding: 25px;
-            background-color: #ffffff;
-        }
-        .header {
-            color: #2c3e50;
-            font-size: 24px;
-            margin-bottom: 20px;
-            padding-bottom: 10px;
-            border-bottom: 1px solid #eee;
-        }
-        .status {
-            display: inline-block;
-            padding: 6px 12px;
-            border-radius: 4px;
-            font-weight: bold;
-            margin: 10px 0;
-        }
-        .approved {
-            background-color: #d4edda;
-            color: #155724;
-        }
-        .rejected {
-            background-color: #f8d7da;
-            color: #721c24;
-        }
-        .pending {
-            background-color: #fff3cd;
-            color: #856404;
-        }
-        .details {
-            background-color: #f8f9fa;
-            padding: 15px;
-            border-radius: 5px;
-            margin: 15px 0;
-        }
-        .detail-row {
-            margin-bottom: 8px;
-        }
-        .detail-label {
-            font-weight: bold;
-            color: #495057;
-            display: inline-block;
-            width: 100px;
-        }
-        .footer {
-            margin-top: 25px;
-            padding-top: 15px;
-            border-top: 1px solid #eee;
-            color: #6c757d;
-        }
-    </style>
 </head>
-<body>
-    <div class="email-container">
-        <div class="header">Leave Request Update</div>
-        
-        <p>Hi ${updated.user.name || 'Employee'},</p>
-        
-        <p>Your leave request has been reviewed:</p>
-        
-        <div class="status ${status.toLowerCase()}">
-            ${status.toUpperCase()}
-        </div>
-        
-        <div class="details">
-            <div class="detail-row">
-                <span class="detail-label">Dates:</span>
-                ${updated.fromDate.toDateString()} to ${updated.toDate.toDateString()}
-            </div>
-            <div class="detail-row">
-                <span class="detail-label">Leave Type:</span>
-                ${updated.leaveType}
-            </div>
-            <div class="detail-row">
-                <span class="detail-label">Reason:</span>
-                ${updated.reason}
-            </div>
-        </div>
-        
-        <p>If you have any questions about this decision, please contact Management.</p>
-        
-        <div class="footer">
-            <p>Best regards,<br><strong>InOut Team</strong></p>
+<body style="margin:0;padding:0;background:#f4f6fb;">
+    <div style="font-family:'Segoe UI',Arial,sans-serif;line-height:1.65;color:#1f2937;max-width:600px;margin:0 auto;padding:24px;">
+        <div style="border:1px solid #e0e0e0;border-radius:8px;padding:25px;background-color:#ffffff;">
+            <p style="margin:0 0 14px;">Dear ${employeeName},</p>
+            <p style="margin:0 0 14px;">Your leave request has been reviewed by the HR / Admin Team.</p>
+            <p style="margin:0 0 14px;">Please find the decision and request details below.</p>
+
+            <p style="margin:0 0 8px;"><strong>Leave Request Status:</strong></p>
+            <p style="margin:0 0 18px;">
+              <span style="display:inline-block;padding:6px 12px;border-radius:4px;font-weight:700;${statusBadgeStyle}">
+                ${leaveStatus}
+              </span>
+            </p>
+
+            <p style="margin:0 0 8px;font-size:16px;font-weight:700;color:#0b2d67;">Leave Details</p>
+            <ul style="margin:0 0 18px;padding-left:20px;">
+              <li><strong>From Date:</strong> ${fromDateLabel}</li>
+              <li><strong>To Date:</strong> ${toDateLabel}</li>
+              <li><strong>Leave Type:</strong> ${updated.leaveType}</li>
+              <li><strong>Reason:</strong> ${updated.reason}</li>
+            </ul>
+
+            <p style="margin:0 0 14px;">${decisionMessage}</p>
+            <p style="margin:0 0 22px;">If you have any questions or need further clarification, please contact the HR / Admin Team.</p>
+
+            <p style="margin:0;">Best regards,<br/><strong>InOut HR Team</strong><br/>Urbancode</p>
         </div>
     </div>
 </body>

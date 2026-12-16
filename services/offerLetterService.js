@@ -390,6 +390,8 @@ async function sendOfferEmail(userId, { pdfBase64, filename } = {}) {
     'Urbancode Edutech Solutions Pvt. Ltd.';
   const candidateName =
     user.offerLetter.details?.candidateName || user.name || 'Candidate';
+  const designation =
+    user.offerLetter.details?.designation || user.position || 'the offered position';
 
   const rawToken = await issueAcceptanceToken(user);
   const acceptUrl = buildAcceptUrl(rawToken);
@@ -401,35 +403,49 @@ async function sendOfferEmail(userId, { pdfBase64, filename } = {}) {
   const subject = `Your Official Offer Letter – ${companyName}`;
   const text = `Dear ${candidateName},
 
-We are pleased to confirm your offer of employment with ${companyName}.
+We are pleased to offer you the position of ${designation} at ${companyName}.
 
-Please review the attached Offer Letter carefully. To accept or decline this offer, use the secure link below (this link expires in 7 days and can be used only once):
+Please find your official Offer Letter attached to this email.
+
+We request that you review the offer details carefully.
+
+To accept or decline the offer, please use the secure link below:
 
 ${acceptUrl}
 
-If you have any questions, please contact the HR / Admin team.
+You may use the link only once, and it will expire seven (7) days from the date of issue.
 
-Regards,
+For your security, please do not share this link with anyone.
+
+If you have any questions or require clarification regarding the offer, please contact the HR / Admin Team.
+
+We look forward to the possibility of welcoming you to our team.
+
+Best regards,
+HR Team
 ${companyName}`;
 
   const html = `
-  <div style="font-family: Arial, sans-serif; color: #222; line-height: 1.6; max-width: 640px; margin: 0 auto; padding: 24px;">
-    <h2 style="color: #0b2d67; margin-top: 0;">Official Offer Letter</h2>
-    <p>Dear <strong>${candidateName}</strong>,</p>
-    <p>We are pleased to confirm your offer of employment with <strong>${companyName}</strong>.</p>
-    <p>Please review the attached Offer Letter carefully. When you are ready, use the button below to securely accept or decline the offer.</p>
-    <p style="margin: 28px 0;">
+  <div style="font-family: Arial, Helvetica, sans-serif; color: #222; line-height: 1.65; max-width: 640px; margin: 0 auto; padding: 24px;">
+    <p style="margin:0 0 14px;">Dear <strong>${candidateName}</strong>,</p>
+    <p style="margin:0 0 14px;">We are pleased to offer you the position of <strong>${designation}</strong> at <strong>${companyName}</strong>.</p>
+    <p style="margin:0 0 14px;">Please find your official Offer Letter attached to this email.</p>
+    <p style="margin:0 0 14px;">We request that you review the offer details carefully.</p>
+    <p style="margin:0 0 18px;">To accept or decline the offer, please use the secure link below:</p>
+    <p style="margin: 0 0 18px;">
       <a href="${acceptUrl}"
          style="background:#0b2d67;color:#fff;text-decoration:none;padding:12px 22px;border-radius:6px;display:inline-block;font-weight:600;">
-        Accept Offer Letter
+        Review Offer Letter
       </a>
     </p>
-    <p style="font-size: 13px; color: #555;">Or open this secure link:<br/>
-      <a href="${acceptUrl}" style="color:#0b2d67;">${acceptUrl}</a>
+    <p style="font-size: 13px; color: #555; margin:0 0 14px;">Or open this secure link:<br/>
+      <a href="${acceptUrl}" style="color:#0b2d67;word-break:break-all;">${acceptUrl}</a>
     </p>
-    <p style="font-size: 12px; color: #888;">This link expires in 7 days and can be used only once. Do not share it.</p>
-    <hr style="border:none;border-top:1px solid #eee;margin:24px 0;" />
-    <p style="font-size:12px;color:#888;">Automated message from ${companyName}.</p>
+    <p style="margin:0 0 14px;">You may use the link only once, and it will expire seven (7) days from the date of issue.</p>
+    <p style="margin:0 0 14px;">For your security, please do not share this link with anyone.</p>
+    <p style="margin:0 0 14px;">If you have any questions or require clarification regarding the offer, please contact the HR / Admin Team.</p>
+    <p style="margin:0 0 22px;">We look forward to the possibility of welcoming you to our team.</p>
+    <p style="margin:0;">Best regards,<br/><strong>HR Team</strong><br/>${companyName}</p>
   </div>`;
 
   const attachments = [];
@@ -738,20 +754,58 @@ async function notifyAdminsOfferDecision(user, decision) {
     }
   }
   const d = user.offerLetter?.details || {};
-  const name = d.candidateName || user.name;
-  const subject =
-    decision === 'accepted'
-      ? `Offer Accepted – ${name}`
-      : `Offer Declined – ${name}`;
+  const candidateName = d.candidateName || user.name || 'Candidate';
+  const email = d.email || user.email || 'N/A';
+  const designation = d.designation || user.position || '—';
+  const isAccepted = decision === 'accepted';
+  const decisionVerb = isAccepted ? 'accepted' : 'declined';
+  const offerStatus = isAccepted ? 'Accepted' : 'Declined';
+  const dateTime = new Date().toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' });
+  const subject = isAccepted
+    ? `Offer Accepted – ${candidateName}`
+    : `Offer Declined – ${candidateName}`;
   const panelLink = `${getFrontendBase().replace(/\/$/, '')}/pending-users`;
+  const text = `Dear Admin Team,
+
+The candidate has ${decisionVerb} the employment offer.
+
+Candidate Details
+
+- Name: ${candidateName}
+- Email Address: ${email}
+- Designation: ${designation}
+- Response: ${offerStatus}
+- Response Date and Time: ${dateTime}
+
+Please review the candidate's response and update the onboarding process accordingly.
+${panelLink}
+
+Best regards,
+InOut Notification System
+Urbancode
+
+This is an automated notification. Please do not reply to this email.`;
   const html = `
-    <div style="font-family:Arial,sans-serif;padding:16px;">
-      <h3 style="color:#0b2d67;">Offer ${decision === 'accepted' ? 'Accepted' : 'Declined'}</h3>
-      <p><strong>Name:</strong> ${name}</p>
-      <p><strong>Email:</strong> ${user.email}</p>
-      <p><strong>Designation:</strong> ${d.designation || user.position || '—'}</p>
-      <p><strong>Time:</strong> ${new Date().toLocaleString()}</p>
-      <p><a href="${panelLink}">Open Admin Panel</a></p>
+    <div style="font-family:Arial,Helvetica,sans-serif;color:#1f2937;line-height:1.65;max-width:640px;margin:0 auto;padding:24px;">
+      <p style="margin:0 0 14px;">Dear Admin Team,</p>
+      <p style="margin:0 0 18px;">The candidate has <strong>${decisionVerb}</strong> the employment offer.</p>
+      <p style="margin:0 0 10px;font-size:16px;font-weight:700;color:#0b2d67;">Candidate Details</p>
+      <ul style="margin:0 0 18px;padding-left:20px;">
+        <li><strong>Name:</strong> ${candidateName}</li>
+        <li><strong>Email Address:</strong> ${email}</li>
+        <li><strong>Designation:</strong> ${designation}</li>
+        <li><strong>Response:</strong> ${offerStatus}</li>
+        <li><strong>Response Date and Time:</strong> ${dateTime}</li>
+      </ul>
+      <p style="margin:0 0 16px;">Please review the candidate's response and update the onboarding process accordingly.</p>
+      <p style="margin:0 0 22px;">
+        <a href="${panelLink}"
+           style="background:#0b2d67;color:#ffffff;text-decoration:none;padding:11px 18px;border-radius:6px;display:inline-block;font-weight:700;font-size:14px;">
+          View Pending Approvals
+        </a>
+      </p>
+      <p style="margin:0 0 14px;">Best regards,<br/><strong>InOut Notification System</strong><br/>Urbancode</p>
+      <p style="margin:0;font-size:12px;color:#6b7280;">This is an automated notification. Please do not reply to this email.</p>
     </div>`;
   const to = [
     process.env.NOTIFY_EMAIL,
@@ -762,7 +816,7 @@ async function notifyAdminsOfferDecision(user, decision) {
     to,
     subject,
     html,
-    text: `Offer ${decision}: ${name} (${user.email})`,
+    text,
   });
 }
 
