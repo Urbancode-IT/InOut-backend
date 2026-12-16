@@ -127,10 +127,21 @@ function formatTotalExperience(years, isFresher) {
 const authController = {
   login: async (req, res) => {
     try {
-      const { email, password } = req.body;
-      const user = await User.findOne({ email });
+      const rawEmail = req.body?.email ?? req.body?.username ?? req.body?.userEmail;
+      const password = req.body?.password;
+      const emailNorm = normalizeEmail(rawEmail);
 
-      if (!user || !(await bcrypt.compare(password, user.password))) {
+      if (!emailNorm || password == null || password === '') {
+        return res.status(400).json({ error: 'Email and password are required.' });
+      }
+
+      // Emails are stored lowercase; mobile keyboards often send mixed case.
+      const escaped = emailNorm.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      const user =
+        (await User.findOne({ email: emailNorm })) ||
+        (await User.findOne({ email: new RegExp(`^${escaped}$`, 'i') }));
+
+      if (!user || !(await bcrypt.compare(String(password), user.password))) {
         return res.status(401).json({ error: 'Invalid credentials' });
       }
 
