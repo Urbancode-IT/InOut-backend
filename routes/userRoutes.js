@@ -41,7 +41,7 @@ router.put('/:id', auth, role('admin'), userController.updateUser);
 
 
 // ✅ DELETE user
-// router.delete('/:id', auth, role('admin'), userController.deleteUser);
+router.delete('/:id', auth, role('admin'), userController.deleteUser);
 
 // ✅ UPDATE salary
 router.put('/:id/salary', auth, role('admin'), userController.updateSalary);

@@ -5,6 +5,11 @@ const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
 const User = require('../models/User');
 const Schedule = require('../models/Schedule');
+const Attendance = require('../models/Attendance');
+const LeaveRequest = require('../models/LeaveRequest');
+const Task = require('../models/Task');
+const Payslip = require('../models/Payslip');
+const PendingUser = require('../models/PendingUser');
 const {
   clearIncompleteTrackingIfComplete,
   unlockIfProfileComplete,
@@ -792,6 +797,51 @@ const userController = {
     } catch (error) {
       console.error('Error uploading letter:', error);
       res.status(500).json({ message: error.message });
+    }
+  },
+
+  /**
+   * Hard-delete a user and related records (admin only).
+   * Blocks deleting yourself or the shared "Admin" system account.
+   */
+  deleteUser: async (req, res) => {
+    try {
+      const { id } = req.params;
+      const user = await User.findById(id);
+      if (!user) {
+        return res.status(404).json({ message: 'User not found' });
+      }
+
+      if (String(user.name || '').trim() === 'Admin') {
+        return res.status(403).json({ message: 'Cannot delete the system Admin account' });
+      }
+
+      if (req.user && String(req.user._id) === String(user._id)) {
+        return res.status(403).json({ message: 'Cannot delete your own account' });
+      }
+
+      const userId = user._id;
+
+      await Promise.all([
+        Schedule.deleteMany({ user: userId }),
+        Attendance.deleteMany({ user: userId }),
+        LeaveRequest.deleteMany({ user: userId }),
+        Task.deleteMany({ user: userId }),
+        Payslip.deleteMany({ userId }),
+        PendingUser.deleteMany({ linkedUserId: userId }),
+      ]);
+
+      await User.findByIdAndDelete(userId);
+
+      res.json({
+        message: 'User deleted successfully',
+        id: String(userId),
+        name: user.name,
+        employeeId: user.employeeId || '',
+      });
+    } catch (error) {
+      console.error('Error deleting user:', error);
+      res.status(500).json({ message: 'Error deleting user', error: error.message });
     }
   },
 
