@@ -84,9 +84,10 @@ const runHolidayNotice = async () => {
   }
 
   const tomorrow = getTomorrowIST();
-  // Build start and end of tomorrow in UTC for MongoDB query
-  const startUTC = new Date(Date.UTC(tomorrow.year, tomorrow.month - 1, tomorrow.day, 0, 0, 0));
-  const endUTC = new Date(Date.UTC(tomorrow.year, tomorrow.month - 1, tomorrow.day, 23, 59, 59, 999));
+  // Match tomorrow's IST calendar day: 18:30 UTC (prev day) to 18:29:59.999 UTC.
+  // Covers both IST-midnight dates (stored by browser) and UTC-midnight dates.
+  const startUTC = new Date(Date.UTC(tomorrow.year, tomorrow.month - 1, tomorrow.day - 1, 18, 30, 0, 0));
+  const endUTC = new Date(startUTC.getTime() + 24 * 60 * 60 * 1000 - 1);
 
   // Find a holiday that falls on tomorrow
   const holiday = await Holiday.findOne({
