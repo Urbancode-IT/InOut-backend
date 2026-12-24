@@ -22,6 +22,12 @@ const PRESETS = {
     typeLabel: 'JPG, PNG or PDF',
     maxLabel: '5MB',
   },
+  companyAsset: {
+    allowedMimes: ['image/jpeg', 'image/png'],
+    maxBytes: 2 * MB,
+    typeLabel: 'PNG or JPG',
+    maxLabel: '2MB',
+  },
 };
 
 function resolvePreset(preset) {

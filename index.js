@@ -78,6 +78,7 @@ app.use('/api/offers', require('./routes/offerRoutes'));
 app.use('/users', require('./routes/userRoutes'));
 app.use('/api/tasks', require('./routes/taskRoutes'));
 app.use('/api/leaves', require('./routes/leaveRoutes'));
+app.use('/api/comp-off', require('./routes/compOffRoutes'));
 app.use('/api/holidays', require('./routes/holidayRoutes'));
 app.use('/schedules', require('./routes/scheduleRoutes'));
 app.use("/api/payslips", require("./routes/payslipRoutes"));

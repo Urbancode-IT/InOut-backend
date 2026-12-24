@@ -19,7 +19,7 @@ function generateRawToken() {
 }
 
 function snapshotOfferDetails(details = {}) {
-  const keys = [
+  const legacyKeys = [
     'candidateName',
     'email',
     'phone',
@@ -40,10 +40,45 @@ function snapshotOfferDetails(details = {}) {
     'employmentType',
     'letterTemplate',
   ];
+  // Optional v6 keys are only added when populated so existing legacy snapshots remain identical
+  const optionalKeys = [
+    'firstName',
+    'companyKey',
+    'offerValidUntil',
+    'workingDays',
+    'workLocationCity',
+    'signatoryName',
+    'signatoryDesignation',
+    'hrEmail',
+    'pfEsiNote',
+    'monthlyGross',
+    'annualCtc',
+  ];
   const normalized = {};
-  keys.forEach((k) => {
+  legacyKeys.forEach((k) => {
     normalized[k] = details[k] == null ? '' : String(details[k]).trim();
   });
+  optionalKeys.forEach((k) => {
+    if (details[k] !== undefined && details[k] !== null && String(details[k]).trim() !== '') {
+      normalized[k] = String(details[k]).trim();
+    }
+  });
+  if (details.salaryBreakup && typeof details.salaryBreakup === 'object') {
+    const sb = details.salaryBreakup;
+    const hasValues = ['basic', 'hra', 'conveyance', 'otherAllowance', 'monthlyGross', 'annualCtc'].some(
+      (k) => sb[k] !== undefined && sb[k] !== null && sb[k] !== ''
+    );
+    if (hasValues) {
+      normalized.salaryBreakup = {
+        basic: sb.basic == null ? '' : String(sb.basic),
+        hra: sb.hra == null ? '' : String(sb.hra),
+        conveyance: sb.conveyance == null ? '' : String(sb.conveyance),
+        otherAllowance: sb.otherAllowance == null ? '' : String(sb.otherAllowance),
+        monthlyGross: sb.monthlyGross == null ? '' : String(sb.monthlyGross),
+        annualCtc: sb.annualCtc == null ? '' : String(sb.annualCtc),
+      };
+    }
+  }
   return JSON.stringify(normalized);
 }
 

@@ -3,10 +3,12 @@
 // -----------------------------
 const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
+const mongoose = require('mongoose');
 const User = require('../models/User');
 const Schedule = require('../models/Schedule');
 const Attendance = require('../models/Attendance');
 const LeaveRequest = require('../models/LeaveRequest');
+const CompOffRequest = require('../models/CompOffRequest');
 const Task = require('../models/Task');
 const Payslip = require('../models/Payslip');
 const PendingUser = require('../models/PendingUser');
@@ -90,6 +92,7 @@ const userController = {
         inoutBlockedForDate: 1,
         inoutLockWaivedForDate: 1,
         skipAttendanceReminders: 1,
+        compOffEnabled: 1,
         createdAt: 1,
         updatedAt: 1
       }).sort({name: 1});
@@ -147,10 +150,11 @@ const userController = {
       if (
         'salary' in req.body ||
         'isActive' in req.body ||
-        'empGrade' in req.body
+        'empGrade' in req.body ||
+        'compOffEnabled' in req.body
       ) {
         return res.status(403).json({
-          message: 'Salary, active status, and employee grade can only be updated by an admin',
+          message: 'Salary, active status, employee grade, and Comp Off access can only be updated by an admin',
         });
       }
 
@@ -266,6 +270,9 @@ const userController = {
   try {
     console.log("Entering update user");
     const userId = req.params.id;
+    if (!mongoose.Types.ObjectId.isValid(userId)) {
+      return res.status(400).json({ error: 'Invalid user ID.' });
+    }
     const {
       name,
       email,
@@ -289,6 +296,7 @@ const userController = {
       employeeId,
       adminComments,
       skipAttendanceReminders,
+      compOffEnabled,
       branch,
       works,
       pan,
@@ -382,6 +390,21 @@ const userController = {
     if (skipAttendanceReminders !== undefined) {
       updateData.skipAttendanceReminders = Boolean(skipAttendanceReminders);
     }
+    if (compOffEnabled !== undefined) {
+      const targetUser = await User.findById(userId).select('_id role').lean();
+      if (!targetUser) {
+        return res.status(404).json({ error: 'User not found' });
+      }
+      if (targetUser.role !== 'employee') {
+        if (Boolean(compOffEnabled)) {
+          return res.status(400).json({
+            error: 'Comp Off access can only be enabled for employee accounts.',
+          });
+        }
+      } else {
+        updateData.compOffEnabled = Boolean(compOffEnabled);
+      }
+    }
     if (branch !== undefined) updateData.branch = branch;
     if (Array.isArray(works)) updateData.works = works;
     if (pan !== undefined) updateData.pan = pan;
@@ -470,6 +493,53 @@ const userController = {
     res.status(500).json({ error: 'Internal server error' });
   }
 },
+
+  updateCompOffAccess: async (req, res) => {
+    try {
+      if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
+        return res.status(400).json({ error: 'Invalid user ID.' });
+      }
+
+      const enabled =
+        typeof req.body?.compOffEnabled === 'boolean'
+          ? req.body.compOffEnabled
+          : typeof req.body?.enabled === 'boolean'
+            ? req.body.enabled
+            : null;
+
+      if (enabled === null) {
+        return res.status(400).json({
+          error: 'compOffEnabled (boolean) is required.',
+        });
+      }
+
+      const target = await User.findById(req.params.id).select('_id role name email employeeId compOffEnabled');
+      if (!target) {
+        return res.status(404).json({ error: 'User not found' });
+      }
+      if (target.role !== 'employee') {
+        return res.status(400).json({
+          error: 'Comp Off access can only be configured for employee accounts.',
+        });
+      }
+
+      // Independent per-employee permission: updating this employee never alters any other employee.
+      const updatedUser = await User.findByIdAndUpdate(
+        target._id,
+        { $set: { compOffEnabled: enabled } },
+        { new: true }
+      ).select('-password');
+
+      return res.json({
+        message: `Comp Off access ${enabled ? 'enabled' : 'disabled'} for ${updatedUser.name}.`,
+        compOffEnabled: updatedUser.compOffEnabled === true,
+        user: updatedUser,
+      });
+    } catch (error) {
+      console.error('Error updating Comp Off access:', error);
+      return res.status(500).json({ error: 'Internal server error' });
+    }
+  },
 
   updateSalary: async (req, res) => {
     try {
@@ -826,6 +896,18 @@ const userController = {
         Schedule.deleteMany({ user: userId }),
         Attendance.deleteMany({ user: userId }),
         LeaveRequest.deleteMany({ user: userId }),
+        // Preserve Comp Off history & audit records; snapshot identity and flag employeeDeleted
+        CompOffRequest.updateMany(
+          { user: userId },
+          {
+            $set: {
+              employeeDeleted: true,
+              'employeeSnapshot.name': user.name || '',
+              'employeeSnapshot.email': user.email || '',
+              'employeeSnapshot.employeeId': user.employeeId || '',
+            },
+          }
+        ),
         Task.deleteMany({ user: userId }),
         Payslip.deleteMany({ userId }),
         PendingUser.deleteMany({ linkedUserId: userId }),

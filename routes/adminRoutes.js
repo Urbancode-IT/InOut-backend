@@ -4,6 +4,10 @@ const auth = require('../middleware/auth');
 const role = require('../middleware/role');
 const adminController = require('../controllers/adminController');
 const offerController = require('../controllers/offerController');
+const companySettingsController = require('../controllers/companySettingsController');
+const { uploadSingle } = require('../middleware/uploadValidation');
+
+const uploadCompanyAssetMiddleware = uploadSingle('asset', 'companyAsset');
 
 router.get('/summary', auth, role('admin'), adminController.getAdminSummary);
 router.get('/recent-attendance', auth, role('admin'), adminController.getRecentAttendance);
@@ -28,5 +32,22 @@ router.post('/monthly-reports/send', auth, role('admin'), adminController.trigge
 router.post('/payslips/auto-send', auth, role('admin'), adminController.triggerAutoPayslipMails);
 
 router.post('/send-document-email', auth, role('admin'), adminController.sendDocumentEmail);
+
+// Company settings (Urbancode / Jobzenter) + asset uploads (admin only)
+router.get('/company-settings', auth, role('admin'), companySettingsController.getCompanySettings);
+router.put('/company-settings', auth, role('admin'), companySettingsController.updateCompanySettings);
+router.post(
+  '/company-settings/upload-asset',
+  auth,
+  role('admin'),
+  uploadCompanyAssetMiddleware,
+  companySettingsController.uploadCompanyAsset
+);
+router.get(
+  '/company-settings/asset-proxy',
+  auth,
+  role('admin'),
+  companySettingsController.proxyCompanyAsset
+);
 
 module.exports = router;

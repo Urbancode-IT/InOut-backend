@@ -229,6 +229,7 @@ const UserSchema = new mongoose.Schema({
     },
     details: {
       candidateName: { type: String, default: '' },
+      firstName: { type: String, default: '' },
       email: { type: String, default: '' },
       phone: { type: String, default: '' },
       addressLine1: { type: String, default: '' },
@@ -236,16 +237,34 @@ const UserSchema = new mongoose.Schema({
       designation: { type: String, default: '' },
       department: { type: String, default: '' },
       company: { type: String, default: '' },
+      companyKey: { type: String, default: '' },
       salary: { type: String, default: '' },
+      monthlyGross: { type: Number, default: null },
+      annualCtc: { type: Number, default: null },
+      salaryBreakup: {
+        basic: { type: Number, default: null },
+        hra: { type: Number, default: null },
+        conveyance: { type: Number, default: null },
+        otherAllowance: { type: Number, default: null },
+        monthlyGross: { type: Number, default: null },
+        annualCtc: { type: Number, default: null },
+      },
       joiningDate: { type: String, default: '' },
       offerDate: { type: String, default: '' },
+      offerValidUntil: { type: String, default: '' },
       probationPeriod: { type: String, default: '' },
       noticePeriod: { type: String, default: '' },
       workingHours: { type: String, default: '' },
+      workingDays: { type: String, default: '' },
       workLocation: { type: String, default: '' },
+      workLocationCity: { type: String, default: '' },
       workLocationBranch: { type: String, default: '' },
       reportingManager: { type: String, default: '' },
       employmentType: { type: String, default: '' },
+      signatoryName: { type: String, default: '' },
+      signatoryDesignation: { type: String, default: '' },
+      hrEmail: { type: String, default: '' },
+      pfEsiNote: { type: String, default: '' },
       letterTemplate: { type: String, default: 'Standard' },
     },
     detailsSnapshot: { type: String, default: '' },
@@ -307,6 +326,13 @@ const UserSchema = new mongoose.Schema({
 
   // If true, skip 10 AM / 6 PM / 8 PM attendance reminder emails
   skipAttendanceReminders: {
+    type: Boolean,
+    default: false,
+    index: true,
+  },
+
+  // Admin-controlled per-employee Comp Off access (independent per employee; default false)
+  compOffEnabled: {
     type: Boolean,
     default: false,
     index: true,

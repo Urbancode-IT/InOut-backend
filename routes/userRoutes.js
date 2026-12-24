@@ -46,4 +46,7 @@ router.delete('/:id', auth, role('admin'), userController.deleteUser);
 // ✅ UPDATE salary
 router.put('/:id/salary', auth, role('admin'), userController.updateSalary);
 
+// ✅ UPDATE per-employee Comp Off access (admin only, independent per employee)
+router.patch('/:id/comp-off', auth, role('admin'), userController.updateCompOffAccess);
+
 module.exports = router;
